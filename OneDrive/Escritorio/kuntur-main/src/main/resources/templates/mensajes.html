@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mensajes | Kuntur</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <style>
+        .chat-container { display: grid; grid-template-columns: 300px 1fr; height: calc(100vh - 100px); background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .contacts-list { border-right: 1px solid #eee; overflow-y: auto; }
+        .contact-item { padding: 15px; border-bottom: 1px solid #f9f9f9; cursor: pointer; display: flex; align-items: center; text-decoration: none; color: inherit; }
+        .contact-item:hover { background: #f0f7ff; }
+        .contact-item.active { background: #e7f1ff; border-left: 4px solid #007bff; }
+        .chat-window { display: flex; flex-direction: column; }
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; background: #f8f9fa; }
+        .message { margin-bottom: 15px; max-width: 70%; padding: 10px 15px; border-radius: 15px; font-size: 0.95rem; }
+        .message.sent { align-self: flex-end; background: #007bff; color: white; border-bottom-right-radius: 2px; margin-left: auto; }
+        .message.received { align-self: flex-start; background: white; border-bottom-left-radius: 2px; border: 1px solid #eee; }
+        .chat-input { padding: 20px; border-top: 1px solid #eee; display: flex; gap: 10px; }
+        .chat-input input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; outline: none; }
+        .chat-input button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <div class="sidebar-header"><h2>Kuntur</h2></div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item"> <i class="fas fa-arrow-left"></i> <span>Volver</span></a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="main-header"><h1>Mensajes</h1></header>
+
+            <div class="chat-container">
+                <div class="contacts-list">
+                    <div th:if="${contactos.empty}" style="padding: 20px; text-align: center; color: #888;">No tienes conversaciones aún.</div>
+                    <a th:each="contacto : ${contactos}" 
+                       th:href="@{/mensajes(contactoId=${contacto.id})}" 
+                       th:class="'contact-item ' + (${receptor != null && receptor.id == contacto.id} ? 'active' : '')">
+                        <div class="contact-info">
+                            <h4 th:text="${contacto.nombre}"></h4>
+                            <small th:text="${contacto.rol}"></small>
+                        </div>
+                    </a>
+                </div>
+
+                <div class="chat-window">
+                    <div th:if="${receptor == null}" style="flex: 1; display: flex; align-items: center; justify-content: center; color: #888;">
+                        Selecciona una conversación para empezar.
+                    </div>
+
+                    <div th:if="${receptor != null}" class="chat-messages" id="message-container">
+                        <div th:each="msg : ${conversacion}" 
+                             th:class="'message ' + (${msg.emisor.id == user.id} ? 'sent' : 'received')">
+                            <p th:text="${msg.contenido}"></p>
+                            <small style="display: block; margin-top: 5px; opacity: 0.7;" 
+                                   th:text="${#temporals.format(msg.fechaEnvio, 'HH:mm')}"></small>
+                        </div>
+                    </div>
+
+                    <form th:if="${receptor != null}" th:action="@{/mensajes/enviar}" method="post" class="chat-input">
+                        <input type="hidden" name="receptorId" th:value="${receptor.id}">
+                        <input type="text" name="contenido" placeholder="Escribe un mensaje..." required autocomplete="off">
+                        <button type="submit">Enviar <i class="fas fa-paper-plane"></i></button>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script>
+        // Scroll to bottom of chat
+        const container = document.getElementById('message-container');
+        if (container) { container.scrollTop = container.scrollHeight; }
+    </script>
+</body>
+</html>

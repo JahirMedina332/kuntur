@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Proveedor | Kuntur</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <style>
+        .services-list { margin-top: 20px; }
+        .service-item { background: white; padding: 15px 20px; border-radius: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #eee; }
+        .service-info h4 { margin: 0; color: #333; }
+        .service-info p { margin: 5px 0 0; font-size: 0.9rem; color: #666; }
+        .btn-edit { color: #007bff; background: none; border: none; cursor: pointer; }
+        
+        .reputation-stars { color: #ffc107; font-size: 0.9rem; margin-top: 5px; display: block; }
+        .reputation-badge { background: #fff3cd; color: #856404; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; margin-left: 5px; }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container" th:if="${user != null}">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>Kuntur</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item active"> <i class="fas fa-home"></i> <span>Inicio</span></a>
+                <a href="/reservas" class="nav-item"> <i class="fas fa-clipboard-list"></i> <span>Solicitudes</span></a>
+                <a href="/mensajes" class="nav-item"> <i class="fas fa-envelope"></i> <span>Mensajes</span></a>
+                <a href="/profile/edit" class="nav-item"> <i class="fas fa-user-cog"></i> <span>Configuración</span></a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <span class="profile-name" th:text="${user.nombre}"></span>
+                    <span class="reputation-stars">
+                        <i class="fas fa-star"></i> <span th:text="${#numbers.formatDecimal(user.reputacion, 1, 1)}"></span>
+                        <span class="reputation-badge" th:text="${user.totalCalificaciones} + ' reseñas'"></span>
+                    </span>
+                </div>
+                <a href="/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i></a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="main-header">
+                <h1>Panel de Control</h1>
+                <p>Gestiona tus servicios y solicitudes de clientes.</p>
+            </header>
+
+            <section class="stats-section">
+                <div class="stats-grid">
+                    <div class="stat-card primary">
+                        <div class="stat-icon"><i class="fas fa-tools"></i></div>
+                        <div class="stat-info"><h3 th:text="${servicios != null ? servicios.size() : 0}">0</h3><p>Servicios Activos</p></div>
+                    </div>
+                    <div class="stat-card success">
+                        <div class="stat-icon"><i class="fas fa-star"></i></div>
+                        <div class="stat-info">
+                            <h3 th:text="${#numbers.formatDecimal(user.reputacion, 1, 1)}">0.0</h3>
+                            <p>Reputación Global</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="quick-actions-section">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2 class="section-title">Mis Servicios</h2>
+                    <a href="/services/create" class="btn-primary" style="text-decoration: none; padding: 10px 20px; border-radius: 8px;"> <i class="fas fa-plus"></i> Nuevo Servicio</a>
+                </div>
+                
+                <div class="services-list">
+                    <div th:if="${servicios == null or servicios.empty}" class="empty-state">
+                        <p>Aún no has publicado ningún servicio.</p>
+                    </div>
+                    <div th:if="${servicios != null}" th:each="servicio : ${servicios}" class="service-item">
+                        <div class="service-info">
+                            <h4 th:text="${servicio.titulo}"></h4>
+                            <p th:text="${(servicio.categoria != null ? servicio.categoria.nombre : 'General') + ' • S/. ' + servicio.precio}"></p>
+                            <span class="reputation-stars">
+                                <i class="fas fa-star"></i> <span th:text="${#numbers.formatDecimal(servicio.calificacionPromedio, 1, 1)}"></span>
+                            </span>
+                        </div>
+                        <div class="service-actions">
+                            <button class="btn-edit"><i class="fas fa-edit"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

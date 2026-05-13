@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reservas | Kuntur</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <style>
+        .reservas-container { padding: 20px; }
+        .reserva-card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; }
+        .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; }
+        .PENDIENTE { background: #fff3cd; color: #856404; }
+        .CONFIRMADA { background: #d4edda; color: #155724; }
+        .COMPLETADA { background: #cce5ff; color: #004085; }
+        .CANCELADA { background: #f8d7da; color: #721c24; }
+        .btn-status { border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; margin-left: 5px; }
+        .btn-confirm { background: #28a745; color: white; }
+        .btn-complete { background: #007bff; color: white; }
+        .btn-cancel { background: #dc3545; color: white; }
+        .btn-rate { background: #ffc107; color: #333; font-weight: 600; }
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; width: 400px; max-width: 90%; }
+        .star-rating { font-size: 1.5rem; color: #ddd; cursor: pointer; display: flex; gap: 5px; margin-bottom: 15px; }
+        .star-rating i.active { color: #ffc107; }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container" th:if="${user != null}">
+        <aside class="sidebar">
+             <div class="sidebar-header">
+                <h2>Kuntur</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item"> <i class="fas fa-arrow-left"></i> <span>Volver</span></a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="main-header">
+                <h1>Mis Reservas</h1>
+            </header>
+
+            <section class="reservas-container">
+                <div th:if="${reservas == null or reservas.empty}" class="empty-state">
+                    <p>No tienes reservas registradas.</p>
+                </div>
+
+                <div th:if="${reservas != null}" th:each="reserva : ${reservas}" class="reserva-card">
+                    <div class="reserva-info">
+                        <h3 th:text="${reserva.servicio != null ? reserva.servicio.titulo : 'Servicio no disponible'}"></h3>
+                        <p><strong>Fecha:</strong> <span th:text="${reserva.fechaServicio != null ? #temporals.format(reserva.fechaServicio, 'dd/MM/yyyy HH:mm') : 'Pendiente'}"></span></p>
+                        <p th:if="${user.rol.name() == 'PROVEEDOR'}"><strong>Cliente:</strong> <span th:text="${reserva.cliente != null ? reserva.cliente.nombre : 'Usuario'}"></span></p>
+                        <p th:if="${user.rol.name() == 'CLIENTE'}"><strong>Proveedor:</strong> <span th:text="${reserva.proveedor != null ? reserva.proveedor.nombre : 'Profesional'}"></span></p>
+                        <p><strong>Estado:</strong> <span th:classappend="${reserva.estado}" class="status-badge" th:text="${reserva.estado}"></span></p>
+                    </div>
+
+                    <div class="reserva-actions">
+                        <div th:if="${user.rol.name() == 'PROVEEDOR'}">
+                            <form th:if="${reserva.estado.name() == 'PENDIENTE'}" th:action="@{/reservas/estado}" method="post" style="display: inline;">
+                                <input type="hidden" name="reservaId" th:value="${reserva.id}">
+                                <input type="hidden" name="estado" value="CONFIRMADA">
+                                <button type="submit" class="btn-status btn-confirm">Confirmar</button>
+                            </form>
+                            <form th:if="${reserva.estado.name() == 'PENDIENTE'}" th:action="@{/reservas/estado}" method="post" style="display: inline;">
+                                <input type="hidden" name="reservaId" th:value="${reserva.id}">
+                                <input type="hidden" name="estado" value="CANCELADA">
+                                <button type="submit" class="btn-status btn-cancel">Rechazar</button>
+                            </form>
+                            <form th:if="${reserva.estado.name() == 'CONFIRMADA'}" th:action="@{/reservas/estado}" method="post" style="display: inline;">
+                                <input type="hidden" name="reservaId" th:value="${reserva.id}">
+                                <input type="hidden" name="estado" value="COMPLETADA">
+                                <button type="submit" class="btn-status btn-complete">Finalizar Servicio</button>
+                            </form>
+                            <button th:if="${reserva.estado.name() == 'COMPLETADA'}" class="btn-status btn-rate btn-open-rate" 
+                                    th:data-reserva-id="${reserva.id}"
+                                    th:data-receptor-id="${reserva.cliente.id}"
+                                    th:data-receptor-nombre="${reserva.cliente.nombre}">
+                                <i class="fas fa-star"></i> Calificar Cliente
+                            </button>
+                        </div>
+
+                        <div th:if="${user.rol.name() == 'CLIENTE'}">
+                            <button th:if="${reserva.estado.name() == 'COMPLETADA'}" class="btn-status btn-rate btn-open-rate" 
+                                    th:data-reserva-id="${reserva.id}"
+                                    th:data-receptor-id="${reserva.proveedor.id}"
+                                    th:data-receptor-nombre="${reserva.proveedor.nombre}"
+                                    th:data-servicio-id="${reserva.servicio.id}">
+                                <i class="fas fa-star"></i> Calificar Experto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Rating Modal -->
+    <div id="rateModal" class="modal">
+        <div class="modal-content">
+            <h3>Calificar a <span id="receptor-name"></span></h3>
+            <form id="rateForm" th:action="@{/calificaciones/crear}" method="post">
+                <input type="hidden" name="reservaId" id="rate-reserva-id">
+                <input type="hidden" name="receptorId" id="rate-receptor-id">
+                <input type="hidden" name="servicioId" id="rate-servicio-id">
+                <input type="hidden" name="puntuacion" id="rate-puntuacion" value="5">
+                
+                <div class="star-rating" id="star-container">
+                    <i class="fas fa-star active" data-value="1"></i>
+                    <i class="fas fa-star active" data-value="2"></i>
+                    <i class="fas fa-star active" data-value="3"></i>
+                    <i class="fas fa-star active" data-value="4"></i>
+                    <i class="fas fa-star active" data-value="5"></i>
+                </div>
+
+                <div class="form-group">
+                    <label>Comentario (opcional)</label>
+                    <textarea name="comentario" rows="3" placeholder="¿Cómo fue la experiencia?"></textarea>
+                </div>
+
+                <div class="provider-actions">
+                    <button type="submit" class="btn-primary">Enviar Calificación</button>
+                    <button type="button" class="btn-outline" id="btn-close-modal">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const openRateBtns = document.querySelectorAll('.btn-open-rate');
+            openRateBtns.forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const reservaId = btn.getAttribute('data-reserva-id');
+                    const receptorId = btn.getAttribute('data-receptor-id');
+                    const receptorNombre = btn.getAttribute('data-receptor-nombre');
+                    const servicioId = btn.getAttribute('data-servicio-id');
+                    
+                    document.getElementById('rate-reserva-id').value = reservaId;
+                    document.getElementById('rate-receptor-id').value = receptorId;
+                    document.getElementById('rate-servicio-id').value = servicioId || '';
+                    document.getElementById('receptor-name').innerText = receptorNombre;
+                    document.getElementById('rateModal').style.display = 'flex';
+                });
+            });
+
+            const closeModalBtn = document.getElementById('btn-close-modal');
+            if (closeModalBtn) {
+                closeModalBtn.addEventListener('click', function() {
+                    document.getElementById('rateModal').style.display = 'none';
+                });
+            }
+
+            const stars = document.querySelectorAll('#star-container i');
+            stars.forEach(function(star) {
+                star.addEventListener('click', function() {
+                    const val = parseInt(star.getAttribute('data-value'));
+                    document.getElementById('rate-puntuacion').value = val;
+                    stars.forEach(function(s, idx) {
+                        if (idx < val) s.classList.add('active');
+                        else s.classList.remove('active');
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+</html>

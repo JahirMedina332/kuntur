@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detalle del Servicio | Kuntur</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <style>
+        .detail-container { max-width: 900px; margin: 40px auto; padding: 20px; background: white; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        .ai-summary { border: 1px solid #e8e6fd; border-radius: 8px; padding: 12px 16px; background: #f9f9fe; margin-bottom: 1.5rem; }
+        .ai-badge { font-size: 11px; font-weight: 600; background: #EEEDFE; color: #3C3489; padding: 2px 8px; border-radius: 20px; }
+        .ai-summary__label { font-size: 13px; color: #6b7280; margin-left: 6px; }
+        .ai-summary__text { font-size: 14px; color: #374151; margin: 8px 0 0; line-height: 1.6; }
+        .service-header { border-bottom: 1px solid #eee; padding-bottom: 20px; margin-bottom: 20px; }
+        .service-price { font-size: 1.5rem; color: #007bff; font-weight: 700; }
+        .provider-info { display: flex; align-items: center; gap: 15px; margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 10px; }
+        .provider-photo { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; }
+    </style>
+</head>
+<body>
+    <div class="detail-container">
+        <div class="service-header">
+            <a href="/dashboard" class="btn-outline" style="margin-bottom: 20px; display: inline-block;">
+                <i class="fas fa-arrow-left"></i> Volver
+            </a>
+            <h1 th:text="${servicio.titulo}"></h1>
+            <span class="badge" th:text="${servicio.categoria.nombre}"></span>
+            <div class="service-price" th:text="'S/. ' + ${servicio.precio}"></div>
+        </div>
+
+        <!-- Resumen IA — mostrar solo si existe -->
+        <div th:if="${resumenCalificaciones != null and not #strings.isEmpty(resumenCalificaciones)}"
+             class="ai-summary">
+            <div class="ai-summary__header">
+                <span class="ai-badge">Kuntur AI</span>
+                <span class="ai-summary__label">Resumen de reseñas</span>
+            </div>
+            <p class="ai-summary__text" th:text="${resumenCalificaciones}"></p>
+        </div>
+
+        <div class="service-body">
+            <h3>Descripción</h3>
+            <p th:text="${servicio.descripcion}"></p>
+        </div>
+
+        <div class="provider-info">
+            <img th:src="${servicio.proveedor.fotoPerfil != null ? servicio.proveedor.fotoPerfil : '/images/default-avatar.png'}" 
+                 class="provider-photo" alt="Foto del proveedor">
+            <div>
+                <h4 th:text="${servicio.proveedor.nombre}"></h4>
+                <p th:text="${servicio.proveedor.descripcion}"></p>
+                <a th:href="@{/mensajes(contactoId=${servicio.proveedor.id})}" class="btn-primary">
+                    <i class="fas fa-comments"></i> Chatear con experto
+                </a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

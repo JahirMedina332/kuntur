@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Kuntur</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+</head>
+<body>
+    <div class="dashboard-container" th:if="${user != null}">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <img src="/images/logo-kuntur.png" alt="Logo Kuntur" class="logo">
+                <h2>Kuntur</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <!-- Menú común para ambos roles -->
+                <a href="/dashboard" class="nav-item active"> 
+                    <i class="fas fa-home"></i>
+                    <span>Inicio</span>
+                </a>
+
+                <!-- ========== SECCIÓN EXCLUSIVA PARA CLIENTES ========== -->
+                <div th:if="${user.rol.name() == 'CLIENTE'}">
+                    <a href="/dashboard" class="nav-item">
+                        <i class="fas fa-hands-helping"></i>
+                        <span>Proveedores</span>
+                    </a>
+                    <a href="/reservas" class="nav-item">
+                        <i class="fas fa-calendar-alt"></i>
+                        <span>Mis Reservas</span>
+                    </a>
+                </div>
+                <!-- ========== FIN SECCIÓN CLIENTES ========== -->
+
+                <!-- ========== SECCIÓN EXCLUSIVA PARA PROVEEDORES ========== -->
+                <div th:if="${user.rol.name() == 'PROVEEDOR'}">
+                    <a href="/dashboard" class="nav-item">
+                        <i class="fas fa-tools"></i>
+                        <span>Mis Servicios</span>
+                    </a>
+                    <a href="/reservas" class="nav-item">
+                        <i class="fas fa-clipboard-list"></i>
+                        <span>Solicitudes</span>
+                    </a>
+                </div>
+                <!-- ========== FIN SECCIÓN PROVEEDORES ========== -->
+
+                <!-- Menú común para ambos roles -->
+                <a href="/mensajes" class="nav-item">
+                    <i class="fas fa-envelope"></i>
+                    <span>Mensajes</span>
+                </a>
+
+                <a href="/profile/edit" class="nav-item">
+                    <i class="fas fa-cog"></i>
+                    <span>Configuración</span>
+                </a>
+            </nav>
+
+            <!-- ========== PERFIL DEL USUARIO EN EL SIDEBAR ========== -->
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="profile-info">
+                        <span class="profile-name" th:text="${user.nombre}"></span>
+                        <span class="profile-role" th:text="${user.rol}"></span>
+                    </div>
+                </div>
+
+                <!-- Botón de cierre de sesión -->
+                <a href="/logout" class="logout-btn">
+                    <i class="fas fa-sign-out-alt"></i>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="main-header">
+                <div class="header-left">
+                    <div class="welcome-container">
+                        <img 
+                            th:src="${user.fotoPerfil != null ? user.fotoPerfil : '/images/default-avatar.png'}"
+                            alt="Foto de perfil"
+                            class="welcome-profile-img"
+                        />
+                        <div>
+                            <h1 th:text="'Hola, ' + ${user.nombre} + '!'"></h1>
+                            <p class="welcome-message">Bienvenido a tu panel de control</p>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <section class="main-section">
+                <div class="alert alert-info">
+                    Selecciona una opción del menú lateral para comenzar.
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        function connect() {
+            const socket = new SockJS('/ws-kuntur');
+            const stompClient = Stomp.over(socket);
+            
+            stompClient.connect({}, function (frame) {
+                stompClient.subscribe('/user/queue/notificaciones', function (notification) {
+                    const noti = JSON.parse(notification.body);
+                    showRealTimeNotification(noti);
+                });
+            }, function(error) {
+                setTimeout(connect, 5000);
+            });
+        }
+
+        function showRealTimeNotification(noti) {
+            const toast = document.createElement('div');
+            toast.className = 'realtime-toast';
+            toast.innerHTML = `
+                <div class="toast-content">
+                    <i class="fas fa-info-circle"></i>
+                    <div>
+                        <strong>${noti.titulo}</strong>
+                        <p>${noti.mensaje}</p>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('fade-out');
+                setTimeout(() => toast.remove(), 500);
+            }, 5000);
+        }
+
+        const style = document.createElement('style');
+        style.innerHTML = `
+            .realtime-toast {
+                position: fixed; top: 20px; right: 20px; background: white; border-left: 5px solid #007bff;
+                padding: 15px 25px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                z-index: 9999; animation: slideIn 0.5s ease; max-width: 300px;
+            }
+            .toast-content { display: flex; gap: 10px; align-items: center; }
+            .toast-content i { color: #007bff; font-size: 1.5rem; }
+            .fade-out { opacity: 0; transition: opacity 0.5s ease; }
+            @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        `;
+        document.head.appendChild(style);
+        connect();
+        /*]]>*/
+    </script>
+</body>
+</html>

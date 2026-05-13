@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Cliente | Kuntur</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+    <style>
+        .ai-search-container { background: #f0f7ff; padding: 20px; border-radius: 12px; margin-bottom: 30px; border: 1px solid #cce5ff; }
+        .ai-input-group { display: flex; gap: 10px; margin-top: 10px; }
+        .ai-input-group input { flex: 1; padding: 12px; border: 1px solid #b8daff; border-radius: 8px; outline: none; }
+        #ai-response { 
+            margin-top: 15px; 
+            padding: 20px; 
+            background: white; 
+            border-radius: 12px; 
+            display: none; 
+            font-size: 0.95rem; 
+            line-height: 1.6; 
+            border-left: 5px solid #0056b3; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            white-space: pre-wrap;
+            color: #333;
+        }
+        .providers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .provider-card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); transition: transform 0.3s; border: 1px solid #eee; }
+        .provider-card:hover { transform: translateY(-5px); }
+        .provider-content { padding: 20px; }
+        .provider-actions { display: flex; gap: 10px; margin-top: 15px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; width: 400px; max-width: 90%; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; }
+        .form-group input, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
+        
+        .reputation-stars { color: #ffc107; font-size: 0.9rem; margin-top: 5px; display: block; }
+        .reputation-badge { background: #fff3cd; color: #856404; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; margin-left: 5px; }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container" th:if="${user != null}">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>Kuntur</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/dashboard" class="nav-item active"> <i class="fas fa-home"></i> <span>Inicio</span></a>
+                <a href="/reservas" class="nav-item"> <i class="fas fa-calendar-alt"></i> <span>Mis Reservas</span></a>
+                <a href="/mensajes" class="nav-item"> <i class="fas fa-envelope"></i> <span>Mensajes</span></a>
+                <a href="/profile/edit" class="nav-item"> <i class="fas fa-user-cog"></i> <span>Configuración</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <span class="profile-name" th:text="${user.nombre}"></span>
+                    <span class="reputation-stars">
+                        <i class="fas fa-star"></i> <span th:text="${#numbers.formatDecimal(user.reputacion, 1, 1)}"></span>
+                        <span class="reputation-badge" th:text="${user.totalCalificaciones} + ' reseñas'"></span>
+                    </span>
+                </div>
+                <a href="/logout" class="logout-btn"><i class="fas fa-sign-out-alt"></i></a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="main-header">
+                <h1>Hola, <span th:text="${user.nombre}"></span>!</h1>
+                <p>Encuentra el mejor servicio hoy.</p>
+            </header>
+
+            <!-- AI Search -->
+            <section class="ai-search-container">
+                <h3><i class="fas fa-robot"></i> Asistente Kuntur IA</h3>
+                <p>¿Qué necesitas hoy? Descríbelo en tus propias palabras.</p>
+                <div class="ai-input-group">
+                    <input type="text" id="ai-query" placeholder="Ej: Necesito a alguien para arreglar una tubería rota en el jardín...">
+                    <button class="btn-primary" id="btn-consult-ai">Consultar IA</button>
+                </div>
+                <div id="ai-response"></div>
+            </section>
+
+            <section class="main-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2 class="section-title">Servicios Disponibles</h2>
+                    <div class="search-box" style="position: relative; width: 300px;">
+                        <input type="text" id="service-filter" placeholder="Buscar por servicio o proveedor..." 
+                               style="width: 100%; padding: 10px 15px 10px 35px; border-radius: 8px; border: 1px solid #ddd;">
+                        <i class="fas fa-search" style="position: absolute; left: 12px; top: 12px; color: #aaa;"></i>
+                    </div>
+                </div>
+                <div class="providers-grid" id="services-container">
+                    <div th:each="servicio : ${servicios}" class="provider-card" 
+                         th:data-title="${servicio.titulo}" th:data-provider="${servicio.proveedor.nombre}">
+                        <div class="provider-content">
+                            <h3 th:text="${servicio.titulo}"></h3>
+                            <p class="provider-meta">
+                                <span class="badge" th:text="${servicio.categoria != null ? servicio.categoria.nombre : 'General'}"></span>
+                                <strong th:text="'S/. ' + ${servicio.precio}"></strong>
+                            </p>
+                            <p style="margin: 10px 0; font-weight: 500; color: #007bff;">
+                                <i class="fas fa-user-tie"></i> Experto: <span th:text="${servicio.proveedor.nombre}"></span>
+                                <span class="reputation-stars" style="display: inline; margin-left: 10px;">
+                                    <i class="fas fa-star"></i> <span th:text="${#numbers.formatDecimal(servicio.proveedor.reputacion, 1, 1)}"></span>
+                                </span>
+                            </p>
+                            <p th:text="${servicio.descripcion}"></p>
+                            <div class="provider-actions">
+                                <button class="btn-primary btn-open-booking" th:attr="data-service-id=${servicio.id}">Reservar</button>
+                                <a th:href="@{/mensajes(contactoId=${servicio.proveedor.id})}" class="btn-outline">Contactar</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Booking Modal -->
+    <div id="bookingModal" class="modal">
+        <div class="modal-content">
+            <h3>Nueva Reserva</h3>
+            <form th:action="@{/reservas/crear}" method="post">
+                <input type="hidden" name="servicioId" id="modal-servicio-id">
+                <div class="form-group">
+                    <label>Fecha y Hora del Servicio</label>
+                    <input type="datetime-local" name="fechaServicio" required>
+                </div>
+                <div class="form-group">
+                    <label>Notas adicionales</label>
+                    <textarea name="notas" rows="3" placeholder="Detalles sobre el trabajo..."></textarea>
+                </div>
+                <div class="provider-actions">
+                    <button type="submit" class="btn-primary">Confirmar Reserva</button>
+                    <button type="button" class="btn-outline" id="btn-close-booking">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    <script>
+        function connectNotifications() {
+            const socket = new SockJS('/ws-kuntur');
+            const stompClient = Stomp.over(socket);
+            
+            stompClient.connect({}, function (frame) {
+                stompClient.subscribe('/user/queue/notificaciones', function (notification) {
+                    showRealTimeNotification(JSON.parse(notification.body));
+                });
+            }, function(error) {
+                setTimeout(connectNotifications, 5000);
+            });
+        }
+
+        function showRealTimeNotification(noti) {
+            const toast = document.createElement('div');
+            toast.className = 'realtime-toast';
+            toast.innerHTML = `
+                <div class="toast-content">
+                    <i class="fas fa-info-circle"></i>
+                    <div>
+                        <strong>${noti.titulo}</strong>
+                        <p>${noti.mensaje}</p>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('fade-out');
+                setTimeout(() => toast.remove(), 500);
+            }, 5000);
+        }
+
+        const styleT = document.createElement('style');
+        styleT.innerHTML = `
+            .realtime-toast {
+                position: fixed; top: 20px; right: 20px; background: white; border-left: 5px solid #007bff;
+                padding: 15px 25px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                z-index: 9999; animation: slideIn 0.5s ease; max-width: 300px;
+            }
+            .toast-content { display: flex; gap: 10px; align-items: center; }
+            .toast-content i { color: #007bff; font-size: 1.5rem; }
+            .fade-out { opacity: 0; transition: opacity 0.5s ease; }
+            @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        `;
+        document.head.appendChild(styleT);
+        connectNotifications();
+
+        document.getElementById('service-filter').addEventListener('keyup', function() {
+            const term = this.value.toLowerCase();
+            const cards = document.querySelectorAll('.provider-card');
+            
+            cards.forEach(function(card) {
+                const title = card.getAttribute('data-title').toLowerCase();
+                const provider = card.getAttribute('data-provider').toLowerCase();
+                
+                if (title.includes(term) || provider.includes(term)) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+
+        document.getElementById('btn-consult-ai').addEventListener('click', function() {
+            const query = document.getElementById('ai-query').value;
+            const responseDiv = document.getElementById('ai-response');
+            if (!query) return;
+
+            responseDiv.style.display = 'block';
+            responseDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Pensando...';
+
+            fetch('/api/ai/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ mensaje: query })
+            })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.respuesta) {
+                        responseDiv.innerText = data.respuesta;
+                    } else if (data.error) {
+                        responseDiv.innerText = "Error: " + data.error;
+                    } else {
+                        responseDiv.innerText = "Respuesta inesperada del sistema.";
+                    }
+                })
+                .catch(err => {
+                    responseDiv.innerText = "Error de conexión con el servidor.";
+                    console.error(err);
+                });
+        });
+
+        const openBookingBtns = document.querySelectorAll('.btn-open-booking');
+        openBookingBtns.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const serviceId = this.getAttribute('data-service-id');
+                document.getElementById('modal-servicio-id').value = serviceId;
+                document.getElementById('bookingModal').style.display = 'flex';
+            });
+        });
+
+        document.getElementById('btn-close-booking').addEventListener('click', function() {
+            document.getElementById('bookingModal').style.display = 'none';
+        });
+    </script>
+</body>
+</html>
